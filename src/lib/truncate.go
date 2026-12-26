@@ -19,14 +19,26 @@ import (
 	"unicode/utf8"
 )
 
-// Truncate tries to append the "suffix" to the "str". If the length of the appended string exceeds "n",
-// the function truncates the "str" to make sure the "suffix" is appended
+// Truncate appends suffix to str within n bytes, truncating str at a UTF-8
+// boundary. If suffix alone exceeds the limit, only its fitting prefix is kept.
 func Truncate(str, suffix string, n int) string {
-	s := str + suffix
-	if len(s) <= n {
+	if n <= len(suffix) {
+		return utf8Prefix(suffix, n)
+	}
+	return utf8Prefix(str, n-len(suffix)) + suffix
+}
+
+func utf8Prefix(s string, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	if n >= len(s) {
 		return s
 	}
-	return s[:len(str)-(len(s)-n)] + suffix
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 // TruncateUTF8 truncates s to at most maxLen bytes, ensuring that the truncation boundary
@@ -37,16 +49,5 @@ func TruncateUTF8(s string, maxLen int) string {
 	if len(s) <= maxLen {
 		return s
 	}
-	const suffix = "..."
-	if maxLen <= 0 {
-		return ""
-	}
-	if maxLen <= len(suffix) {
-		return suffix[:maxLen]
-	}
-	target := maxLen - len(suffix)
-	for target > 0 && !utf8.RuneStart(s[target]) {
-		target--
-	}
-	return s[:target] + suffix
+	return Truncate(s, "...", maxLen)
 }

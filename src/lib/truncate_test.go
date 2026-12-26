@@ -15,7 +15,9 @@
 package lib
 
 import (
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -40,6 +42,22 @@ func TestTruncate(t *testing.T) {
 	suffix = "#123"
 	n = 5
 	assert.Equal("a#123", Truncate(str, suffix, n))
+}
+
+func TestTruncateWithUserIDSuffix(t *testing.T) {
+	// The 255-byte username fits before soft deletion appends the user ID.
+	name := strings.Repeat("界", 85)
+	got := Truncate(name, "#7", 255)
+	assert.True(t, utf8.ValidString(got))
+	assert.Equal(t, strings.Repeat("界", 84)+"#7", got)
+
+	// A character ending exactly at the limit must be retained.
+	assert.Equal(t, "a🚀#7", Truncate("a🚀b", "#7", 7))
+	assert.Equal(t, "a#7", Truncate("a🚀b", "#7", 6))
+	assert.Equal(t, "#7", Truncate(name, "#7", 2))
+	assert.Equal(t, "#", Truncate(name, "#界", 3))
+	assert.Empty(t, Truncate(name, "#7", 0))
+	assert.Empty(t, Truncate(name, "#7", -1))
 }
 
 func TestTruncateUTF8(t *testing.T) {
@@ -78,4 +96,3 @@ func TestTruncateUTF8(t *testing.T) {
 	assert.Equal("", TruncateUTF8("hello", 0))
 	assert.Equal("", TruncateUTF8("hello", -1))
 }
-
